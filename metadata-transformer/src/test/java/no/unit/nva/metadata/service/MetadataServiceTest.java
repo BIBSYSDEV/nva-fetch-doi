@@ -34,6 +34,7 @@ import static org.hamcrest.Matchers.in;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -203,6 +204,21 @@ public class MetadataServiceTest {
     String[] expected =
         List.of("Coverage", "Temporal", "Spatial", "Subject").toArray(String[]::new);
     assertThat(actual, containsInAnyOrder(expected));
+  }
+
+  @Test
+  void getCreatePublicationRequestIgnoresMetaTagsBeyondMaximumDocumentSize()
+      throws MetadataFetchException {
+    var logRecorder = LogRecorder.forRoot(TranslatorService.class);
+    List<MetaTagPair> metaTags =
+        List.of(
+            new MetaTagPair(DC_TITLE, "Within limit"),
+            new MetaTagPair("filler", "x".repeat(TranslatorService.MAX_DOCUMENT_BYTES)),
+            new MetaTagPair("dc.subject", "Beyond limit"));
+    var entityDescription = getCreatePublicationRequest(metaTags).getEntityDescription();
+    assertThat(entityDescription.getMainTitle(), equalTo("Within limit"));
+    assertThat(entityDescription.getTags(), is(nullValue()));
+    assertThat(logRecorder.messages(), hasItem(containsString("Parsing only the first")));
   }
 
   @ParameterizedTest(name = "getCreatePublication ignores case of {0}")
