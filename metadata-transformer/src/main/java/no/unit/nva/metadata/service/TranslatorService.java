@@ -3,9 +3,13 @@ package no.unit.nva.metadata.service;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
 import org.apache.any23.Any23;
 import org.apache.any23.extractor.ExtractionException;
 import org.apache.any23.filter.IgnoreAccidentalRDFa;
+import org.apache.any23.source.ByteArrayDocumentSource;
+import org.apache.any23.source.DocumentSource;
 import org.apache.any23.source.HTTPDocumentSource;
 import org.apache.any23.writer.TripleHandlerException;
 import org.eclipse.rdf4j.model.Model;
@@ -19,6 +23,10 @@ public class TranslatorService {
   // Any23 2.7 is compiled against rdf4j 4.x; extractors touching rdf4j APIs removed in 5.x
   // (e.g. html-rdfa11) fail with NoSuchFieldError at runtime and must stay disabled.
   private static final String[] METADATA_EXTRACTORS = {"html-head-meta", "html-head-title"};
+  // Metadata sits in the head at the start of the page, so the rest is not parsed. A page whose
+  // head does not end within the limit is rejected rather than read with metadata missing.
+  static final int MAX_DOCUMENT_BYTES = 256 * 1024;
+  private static final String HEAD_TOO_LARGE = "Head of %s is larger than %d bytes";
 
   /**
    * Dereference a URI and extract its metadata as RDF.
@@ -35,11 +43,27 @@ public class TranslatorService {
     try (var handler = new IgnoreAccidentalRDFa(modelHandler, SUPPRESS_CSS_TRIPLES)) {
       var translator = createAny23();
       var source = new HTTPDocumentSource(translator.getHTTPClient(), uri.toString());
-      translator.extract(source, handler);
+      translator.extract(truncate(source), handler);
     } catch (TripleHandlerException e) {
       throw new RuntimeException(FAILED_TO_EXTRACT_TRIPLES_FROM_DOCUMENT, e);
     }
     return modelHandler.getModel();
+  }
+
+  private static DocumentSource truncate(DocumentSource source) throws IOException {
+    try (var stream = source.openInputStream()) {
+      var start = stream.readNBytes(MAX_DOCUMENT_BYTES);
+      if (stream.read() != -1 && !containsEndOfHead(start)) {
+        throw new IOException(
+            HEAD_TOO_LARGE.formatted(source.getDocumentIRI(), MAX_DOCUMENT_BYTES));
+      }
+      return new ByteArrayDocumentSource(start, source.getDocumentIRI(), source.getContentType());
+    }
+  }
+
+  private static boolean containsEndOfHead(byte[] document) {
+    var text = new String(document, StandardCharsets.ISO_8859_1).toLowerCase(Locale.ROOT);
+    return text.contains("</head") || text.contains("<body");
   }
 
   private Any23 createAny23() {
