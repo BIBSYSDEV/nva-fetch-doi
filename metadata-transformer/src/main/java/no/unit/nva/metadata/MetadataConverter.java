@@ -57,7 +57,7 @@ public class MetadataConverter {
   }
 
   private void prepareDataForTransformation() {
-    metadata.removeIf(statement -> FilterShorterTitles.apply(metadata, statement));
+    FilterShorterTitles.apply(metadata);
     metadata.removeIf(statement -> FilterDuplicateContributors.apply(metadata, statement));
   }
 
