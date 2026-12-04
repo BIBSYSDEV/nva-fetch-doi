@@ -4,10 +4,8 @@ import static java.util.Objects.isNull;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.List;
 import java.util.function.Consumer;
 import no.unit.nva.doi.fetch.commons.publication.model.Contributor;
-import no.unit.nva.doi.fetch.commons.publication.model.EntityDescription;
 import no.unit.nva.doi.fetch.commons.publication.model.Identity;
 import no.unit.nva.doi.fetch.commons.publication.model.Role;
 
@@ -24,18 +22,13 @@ public final class ContributorExtractor {
   }
 
   private static void addContributor(ExtractionPair extractionPair) {
-    Contributor contributor = createContributorWithoutCorrespondingAuthorInfo(extractionPair);
-    EntityDescription entityDescription = extractionPair.getEntityDescription();
-    List<Contributor> contributorList = entityDescription.getContributors();
-    if (isNull(contributorList)) {
-      var newList = new ArrayList<Contributor>();
-      newList.add(contributor);
-      entityDescription.setContributors(newList);
-    } else {
-      var newContributorList = new ArrayList<>(entityDescription.getContributors());
-      newContributorList.add(contributor);
-      entityDescription.setContributors(newContributorList);
+    var entityDescription = extractionPair.getEntityDescription();
+    if (isNull(entityDescription.getContributors())) {
+      entityDescription.setContributors(new ArrayList<>());
     }
+    entityDescription
+        .getContributors()
+        .add(createContributorWithoutCorrespondingAuthorInfo(extractionPair));
   }
 
   private static Contributor createContributorWithoutCorrespondingAuthorInfo(
