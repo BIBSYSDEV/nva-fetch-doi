@@ -34,6 +34,7 @@ import static org.hamcrest.Matchers.in;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -203,6 +204,42 @@ public class MetadataServiceTest {
     String[] expected =
         List.of("Coverage", "Temporal", "Spatial", "Subject").toArray(String[]::new);
     assertThat(actual, containsInAnyOrder(expected));
+  }
+
+  @Test
+  void getCreatePublicationRequestFailsWhenHeadIsLargerThanMaximumDocumentSize() {
+    List<MetaTagPair> metaTags =
+        List.of(
+            new MetaTagPair(DC_TITLE, "Within limit"),
+            new MetaTagPair("filler", "x".repeat(TranslatorService.MAX_DOCUMENT_BYTES)),
+            new MetaTagPair("dc.subject", "Beyond limit"));
+    assertThrows(MetadataFetchException.class, () -> getCreatePublicationRequest(metaTags));
+  }
+
+  @Test
+  void getCreatePublicationRequestReadsHeadWhenBodyIsLargerThanMaximumDocumentSize()
+      throws MetadataFetchException {
+    var html =
+        "<html><head><meta name=\"dc.title\" content=\"Small head\"></head><body>"
+            + "x".repeat(TranslatorService.MAX_DOCUMENT_BYTES)
+            + "</body></html>";
+    var uri = prepareWebServerAndReturnUriToMetadata(html);
+    var request = new MetadataService().generateCreatePublicationRequest(uri).orElseThrow();
+    assertThat(request.getEntityDescription().getMainTitle(), equalTo("Small head"));
+  }
+
+  @Test
+  void getCreatePublicationRequestReturnsEmptyWhenLargeDocumentIsNotHtml()
+      throws MetadataFetchException {
+    configureFor("localhost", wireMockServer.port());
+    stubFor(
+        get(urlEqualTo("/document.pdf"))
+            .willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/pdf")
+                    .withBody("%PDF-1.7\n" + "x".repeat(TranslatorService.MAX_DOCUMENT_BYTES))));
+    var uri = URI.create(wireMockServer.baseUrl() + "/document.pdf");
+    assertTrue(new MetadataService().generateCreatePublicationRequest(uri).isEmpty());
   }
 
   @ParameterizedTest(name = "getCreatePublication ignores case of {0}")
