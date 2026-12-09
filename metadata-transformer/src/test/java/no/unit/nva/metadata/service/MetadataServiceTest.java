@@ -228,6 +228,20 @@ public class MetadataServiceTest {
     assertThat(request.getEntityDescription().getMainTitle(), equalTo("Small head"));
   }
 
+  @Test
+  void getCreatePublicationRequestReturnsEmptyWhenLargeDocumentIsNotHtml()
+      throws MetadataFetchException {
+    configureFor("localhost", wireMockServer.port());
+    stubFor(
+        get(urlEqualTo("/document.pdf"))
+            .willReturn(
+                aResponse()
+                    .withHeader("Content-Type", "application/pdf")
+                    .withBody("%PDF-1.7\n" + "x".repeat(TranslatorService.MAX_DOCUMENT_BYTES))));
+    var uri = URI.create(wireMockServer.baseUrl() + "/document.pdf");
+    assertTrue(new MetadataService().generateCreatePublicationRequest(uri).isEmpty());
+  }
+
   @ParameterizedTest(name = "getCreatePublication ignores case of {0}")
   @ArgumentsSource(DcContentCaseArgumentsProvider.class)
   void getCreatePublicationReturnsValueWhenContentPrefixHasAnyCase(
