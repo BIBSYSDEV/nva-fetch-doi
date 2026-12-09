@@ -1,11 +1,9 @@
 package no.unit.nva.metadata.extractors;
 
-import static java.util.Objects.nonNull;
+import static java.util.Objects.isNull;
 
 import java.util.ArrayList;
-import java.util.List;
 import java.util.function.Consumer;
-import no.unit.nva.doi.fetch.commons.publication.model.EntityDescription;
 
 public final class TagExtractor {
   public static final Consumer<ExtractionPair> APPLY = TagExtractor::extract;
@@ -19,13 +17,10 @@ public final class TagExtractor {
   }
 
   private static void addTag(ExtractionPair extractionPair) {
-    List<String> tags = new ArrayList<>();
-    EntityDescription entityDescription = extractionPair.getEntityDescription();
-    List<String> existingTags = entityDescription.getTags();
-    if (nonNull(existingTags) && !existingTags.isEmpty()) {
-      tags.addAll(existingTags);
+    var entityDescription = extractionPair.getEntityDescription();
+    if (isNull(entityDescription.getTags())) {
+      entityDescription.setTags(new ArrayList<>());
     }
-    tags.add(extractionPair.getStatementLiteral());
-    entityDescription.setTags(List.of(tags.toArray(new String[] {})));
+    entityDescription.getTags().add(extractionPair.getStatementLiteral());
   }
 }
